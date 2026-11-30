@@ -2,7 +2,7 @@ snowplow-utils 1.1.0 (2026-11-30)
 ---------------------------------------
 ## Features
 - `base_create_snowplow_events_this_run` accepts an optional `event_filter` to select event names or events from a vendor. Matching is case-insensitive. Session start and end times still come from the full session lifecycle manifest.
-- When two rows share an `event_id` and disagree on event type, Snowflake, BigQuery, Databricks and Spark keep the earliest qualifying row. PostgreSQL and Redshift deduplicate before filtering so multi-entity joins retain the full duplicate count.
+- Snowflake, BigQuery, Databricks and Spark filter before deduplication and keep the earliest qualifying copy of an `event_id`. PostgreSQL and Redshift still join and deduplicate the full session event set, then filter the winning rows. This preserves the duplicate count used to attach each event's entities. The potential saving on these two warehouses is limited to the subsequent shredded entity joins.
 
 ## Fixes
 - The timestamp-based events macro now deduplicates on Apache Spark without requiring `QUALIFY`. The output columns and ordering used to select a duplicate are unchanged.
