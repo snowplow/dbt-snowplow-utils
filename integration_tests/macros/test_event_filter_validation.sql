@@ -15,6 +15,6 @@ You may obtain a copy of the Snowplow Personal and Academic License Version 1.0 
     'vendor_list': {'event_names': ['link_click'], 'event_vendor': ['com.acme']},
     'not_mapping': ['link_click']
   } %}
-  {% do snowplow_utils.validate_event_filter(cases[case]) %}
+  {% do snowplow_utils.event_scan_filter(cases[case]) %}
   {% do log("event_filter case '" ~ case ~ "' passed validation", info=true) %}
 {% endmacro %}

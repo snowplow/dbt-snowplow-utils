@@ -6,6 +6,8 @@ You may obtain a copy of the Snowplow Personal and Academic License Version 1.0 
 #}
 
 {% macro event_scan_filter(event_filter) %}
+  {%- do snowplow_utils.validate_event_filter(event_filter) -%}
+  {%- set event_filter = event_filter or {} -%}
   {%- set names = event_filter.get('event_names', []) -%}
   {%- set vendor = event_filter.get('event_vendor') -%}
   {%- set vendor_names = event_filter.get('vendor_event_names') -%}
