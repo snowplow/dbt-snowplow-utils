@@ -213,11 +213,16 @@ You may obtain a copy of the Snowplow Personal and Academic License Version 1.0 
             and a.{{ session_timestamp }} <= {{ upper_limit }}
             and a.{{ session_timestamp }} >= b.start_tstamp -- deal with late loading events
             and {{ snowplow_utils.app_id_filter(app_ids) }}
-            {%- if event_filter %}
-            and {{ snowplow_utils.event_scan_filter(event_filter) }}
-            {%- endif %}
 
         )
+        {% if event_filter %}
+        -- The shredded entity join needs the count of all copies of an event.
+        , filtered_events as (
+            select *
+            from events_this_run
+            where {{ snowplow_utils.event_scan_filter(event_filter) }}
+        )
+        {% endif %}
 
         select 
             *
@@ -225,7 +230,7 @@ You may obtain a copy of the Snowplow Personal and Academic License Version 1.0 
             , {{ custom_sql }}
             {%- endif %}
 
-        from events_this_run as e
+        from {{ 'filtered_events' if event_filter else 'events_this_run' }} as e
         {%- if entities_or_sdes -%}
             {% for ent_or_sde in entities_or_sdes -%}
                 {%- set name = none -%}
