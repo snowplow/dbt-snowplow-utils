@@ -6,9 +6,6 @@ ENV HADOOP_VERSION=3.3.4
 ENV ICEBERG_VERSION=1.4.2
 ENV AWS_SDK_VERSION=1.12.581
 
-# Install necessary tools
-RUN apt-get update && apt-get install -y curl wget procps rsync ssh
-
 # Download and install Spark
 RUN wget https://archive.apache.org/dist/spark/spark-${SPARK_VERSION}/spark-${SPARK_VERSION}-bin-hadoop3.tgz && \
     tar -xvzf spark-${SPARK_VERSION}-bin-hadoop3.tgz && \
