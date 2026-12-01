@@ -25,7 +25,8 @@ You may obtain a copy of the Snowplow Personal and Academic License Version 1.0 
           {% set errored = true if res.status == 'ERROR' else false %}
           {% set success = true if not (skipped or errored) else false %}
         {% else %}
-          {% set success = true if res.status == 'success' else false %}
+          {# dbt v2 reports a successfully materialized model with warnings as 'warn'. #}
+          {% set success = res.status in ['success', 'warn'] %}
         {% endif %}
 
         {% if success and is_model_to_include %}
