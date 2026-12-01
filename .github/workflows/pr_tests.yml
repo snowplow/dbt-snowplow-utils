@@ -60,34 +60,6 @@ env:
   DATABRICKS_TEST_ENDPOINT: ${{ secrets.DATABRICKS_TEST_ENDPOINT }}
 
 jobs:
-  snowflake_v2_manifest:
-    name: Snowflake dbt v2 manifest recovery
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number == 237 }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      DEFAULT_TARGET: snowflake
-      DBT_PROFILES_DIR: ${{ github.workspace }}/integration_tests/ci
-      SCHEMA_SUFFIX: warn_${{ github.run_id }}_${{ github.run_attempt }}
-    defaults:
-      run:
-        working-directory: .github/validation/snowflake-manifest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-      - uses: actions/setup-python@v4
-        with:
-          python-version: '3.12'
-      - name: Install dbt v2
-        run: python -m pip install 'dbt==2.0.13'
-      - name: Exercise warned and failed models across retry and empty input
-        id: probe
-        run: bash verify.sh
-      - name: Drop the probe schema
-        if: ${{ always() && steps.probe.outcome != 'skipped' && steps.probe.outcome != '' }}
-        run: dbt run-operation cleanup_probe --target snowflake --target-path target_admin
-
   pr_tests:
     name: pr_tests
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
