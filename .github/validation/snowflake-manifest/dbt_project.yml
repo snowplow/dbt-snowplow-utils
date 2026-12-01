@@ -1,0 +1,5 @@
+name: manifest_probe
+version: '1.0.0'
+profile: integration_tests
+on-run-end:
+  - "{{ update_probe_manifest() }}"
