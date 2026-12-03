@@ -1,3 +1,8 @@
+snowplow-utils 1.1.1 (2026-12-03)
+---------------------------------------
+## Fixes
+- Advance the incremental manifest when a model finishes with a warning. Previously, its checkpoint could stay behind and cause the next run to reprocess the same events. [#237](https://github.com/snowplow/dbt-snowplow-utils/pull/237)
+
 snowplow-utils 1.1.0 (2026-11-30)
 ---------------------------------------
 ## Features
