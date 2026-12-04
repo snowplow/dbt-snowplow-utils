@@ -107,13 +107,6 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_SNOWPLOWCI_READ_USERNAME }}
           password: ${{ secrets.DOCKERHUB_SNOWPLOWCI_READ_PASSWORD }}
-      - name: configure aws credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ env.AWS_ROLE_ARN }}
-          role-duration-seconds: 10800
-          role-session-name: dbt-pr-tests-${{ github.run_number }}
-          aws-region: ${{ env.AWS_REGION }}
       - name: Set warehouse variables
         id: set_warehouse
         run: |
@@ -158,10 +151,24 @@ jobs:
           pip install "dbt-core==${{ matrix.dbt_version }}" "$ADAPTER"
           dbt deps
 
-      - name: Build and start Spark cluster
+      - name: Build Spark images
+        if: ${{ env.WAREHOUSE_PLATFORM == 'spark' }}
+        working-directory: .github/workflows/spark_deployment
+        run: docker compose build
+
+      - name: Configure AWS credentials for Spark
+        if: ${{ env.WAREHOUSE_PLATFORM == 'spark' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          role-duration-seconds: 10800
+          role-session-name: dbt-pr-tests-${{ github.run_number }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Start Spark cluster
         working-directory: .github/workflows/spark_deployment
         run: |
-          docker compose up -d --build
+          docker compose up -d --no-build
           echo "Waiting for Spark services to start..."
           sleep 90
         if: ${{env.WAREHOUSE_PLATFORM == 'spark'}}
