@@ -53,6 +53,14 @@ runs:
         AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
         AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
       run: |
+        # Report the AWS error code without exposing session details in a public log.
+        tunnel_error() {
+          local code
+          code=$(sed -nE 's/^An error occurred \(([[:alnum:]._-]+)\) when calling the StartSession operation.*/\1/p' ssm-tunnel.log | head -n 1)
+          echo "::error::$1${code:+ SSM StartSession returned $code.}"
+          exit 1
+        }
+
         # The SSM document fixes the destination. Keep this session open for the rest of the job.
         nohup aws ssm start-session --region eu-central-1 \
           --target i-09f3ea0d9aff04a0c \
@@ -62,8 +70,7 @@ runs:
         pid=$!
         for attempt in {1..30}; do
           if ! kill -0 "$pid" 2>/dev/null; then
-            echo "::error::The SSM session exited before the Redshift tunnel opened."
-            exit 1
+            tunnel_error "The SSM session exited before the Redshift tunnel opened."
           fi
           if nc -z localhost 5439; then
             echo "Redshift tunnel ready."
@@ -72,5 +79,4 @@ runs:
           sleep 2
         done
         kill "$pid" 2>/dev/null || true
-        echo "::error::Timed out waiting for the Redshift tunnel after 60 seconds."
-        exit 1
+        tunnel_error "Timed out waiting for the Redshift tunnel after 60 seconds."
