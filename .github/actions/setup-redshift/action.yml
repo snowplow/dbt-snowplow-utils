@@ -1,0 +1,82 @@
+name: Set up Redshift CI
+description: Open a Session Manager tunnel to Snowplow's private Redshift Serverless test workgroup.
+
+runs:
+  using: composite
+  steps:
+    - name: Check the pull request and Redshift target
+      shell: bash
+      env:
+        TRUSTED_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+      run: |
+        if [[ "$TRUSTED_PR" != true ]]; then
+          echo "::error::Redshift CI requires a pull request from this repository."
+          exit 1
+        fi
+        if [[ "$REDSHIFT_TEST_HOST" != localhost || "$REDSHIFT_TEST_PORT" != 5439 ]]; then
+          echo "::error::The Redshift test profile must use localhost on port 5439."
+          exit 1
+        fi
+        if nc -z localhost 5439; then
+          echo "::error::Local port 5439 is already in use."
+          exit 1
+        fi
+
+    - name: Check the AWS Session Manager plugin
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        if ! command -v session-manager-plugin >/dev/null; then
+          curl -fsSL --retry 2 --max-time 60 -o session-manager-plugin.deb \
+            https://s3.amazonaws.com/session-manager-downloads/plugin/1.2.896.0/ubuntu_64bit/session-manager-plugin.deb
+          echo '53f51fcc67314a4bf85888a38a3967cd41f8d0f28a60a9469a63acf935ba713e  session-manager-plugin.deb' | sha256sum --check
+          sudo dpkg -i session-manager-plugin.deb
+        fi
+        session-manager-plugin --version
+
+    - name: Assume the Redshift CI role
+      id: aws
+      uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+      with:
+        role-to-assume: arn:aws:iam::793733611312:role/GithubActionsDbtRedshiftCi
+        role-session-name: dbt-pr-tests-redshift-${{ github.run_id }}
+        aws-region: eu-central-1
+        translate-env-variables: false
+        output-credentials: true
+        output-env-credentials: false
+
+    - name: Open the Redshift tunnel
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+        AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+        AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+      run: |
+        # Report the AWS error code without exposing session details in a public log.
+        tunnel_error() {
+          local code
+          code=$(sed -nE 's/^An error occurred \(([[:alnum:]._-]+)\) when calling the StartSession operation.*/\1/p' ssm-tunnel.log | head -n 1)
+          echo "::error::$1${code:+ SSM StartSession returned $code.}"
+          exit 1
+        }
+
+        # The SSM document fixes the destination. Keep this session open for the rest of the job.
+        nohup aws ssm start-session --region eu-central-1 \
+          --target i-09f3ea0d9aff04a0c \
+          --document-name DbtCiRedshiftPortForward \
+          --parameters localPortNumber=5439 \
+          </dev/null >ssm-tunnel.log 2>&1 &
+        pid=$!
+        for attempt in {1..30}; do
+          if ! kill -0 "$pid" 2>/dev/null; then
+            tunnel_error "The SSM session exited before the Redshift tunnel opened."
+          fi
+          if nc -z localhost 5439; then
+            echo "Redshift tunnel ready."
+            exit 0
+          fi
+          sleep 2
+        done
+        kill "$pid" 2>/dev/null || true
+        tunnel_error "Timed out waiting for the Redshift tunnel after 60 seconds."
