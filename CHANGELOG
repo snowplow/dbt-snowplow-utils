@@ -1,3 +1,19 @@
+snowplow-utils 1.2.0 (2026-12-16)
+---------------------------------------
+## Summary
+This release unblocks installation of `snowplow-utils` on dbt v2 (Fusion) by extending `require-dbt-version` to `<3.0.0` and fixing macro argument schema types that triggered Fusion validation warnings.
+
+> **Scope & Databricks Hive Metastore warning:** `snowplow-utils` CI currently validates on dbt Core 1.x; dedicated dbt v2 CI jobs for `snowplow-utils` are tracked as a follow-up. Do **not** run legacy Databricks Hive Metastore (`hive_metastore` / `spark_catalog`) deployments on dbt v2 — Fusion's metadata discovery can miss existing incremental manifests on Hive Metastore and rewind checkpoints. The runtime `on-run-start` safety guard lives in downstream packages (such as `snowplow-unified`), not in `snowplow-utils`, so keep legacy Hive Metastore deployments on dbt Core 1.x or migrate to Unity Catalog before adopting dbt v2.
+
+## Features
+- Extend `require-dbt-version` from `[">=1.10.6", "<2.0.0"]` to `[">=1.10.6", "<3.0.0"]` to unblock dbt v2 (Fusion) for downstream Snowplow packages.
+
+## Fixes
+- Update macro argument schema types in `macros/utils/schema.yml` (`app_id_filter.app_ids`, `print_list.list`, `parse_agg_dict.agg_dict`) to parameterized types (`list[any]`, `dict[string, any]`) to eliminate dbt Fusion `dbt1506` schema warnings (incorporating [#228](https://github.com/snowplow/dbt-snowplow-utils/pull/228)).
+
+## Upgrading
+Update `snowplow-utils` to `1.2.0` in your `packages.yml`. No full refresh or model changes are required.
+
 snowplow-utils 1.1.1 (2026-12-14)
 ---------------------------------------
 ## Fixes
