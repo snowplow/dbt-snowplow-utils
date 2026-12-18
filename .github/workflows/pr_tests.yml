@@ -225,7 +225,7 @@ jobs:
         id: pre_test_databricks_uc
         if: ${{ matrix.dbt_version == '2.*' && matrix.warehouse == 'databricks' && env.DATABRICKS_V2_UC_ENABLED == 'true' }}
         run: |
-          dbt run-operation cleanup_databricks_uc_ci --target databricks
+          dbt run-operation cleanup_databricks_uc_ci --target databricks || dbt run-operation cleanup_databricks_uc_ci --target databricks
 
       - name: Run Unit tests
         run: ./.scripts/unit_tests.sh -d ${{matrix.warehouse}} -b ${{ env.BRANCH }}
