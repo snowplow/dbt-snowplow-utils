@@ -74,9 +74,17 @@ jobs:
       matrix:
         dbt_version: ["1.*"]
         warehouse: ["postgres", "bigquery", "snowflake", "databricks", "redshift", "spark_iceberg"]
+        include:
+          - {dbt_version: "2.*", warehouse: bigquery}
+          - {dbt_version: "2.*", warehouse: snowflake}
+          - {dbt_version: "2.*", warehouse: databricks}
+          - {dbt_version: "2.*", warehouse: redshift}
     services:
       postgres:
         image: postgres:latest
+        credentials:
+          username: ${{ secrets.DOCKERHUB_SNOWPLOWCI_READ_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_SNOWPLOWCI_READ_PASSWORD }}
         env:
           POSTGRES_DB: ${{ secrets.POSTGRES_TEST_DBNAME }}
           POSTGRES_USER: ${{ secrets.POSTGRES_TEST_USER }}
@@ -104,6 +112,7 @@ jobs:
             echo "BRANCH='${{ github.head_ref }}'" >> $GITHUB_ENV
           fi
       - name: Configure Docker credentials
+        if: matrix.warehouse == 'spark_iceberg'
         uses: docker/login-action@v2
         with:
           username: ${{ secrets.DOCKERHUB_SNOWPLOWCI_READ_USERNAME }}
@@ -111,14 +120,16 @@ jobs:
       - name: Set warehouse variables
         id: set_warehouse
         run: |
-          echo "WAREHOUSE_PLATFORM=$(echo ${{ matrix.warehouse }} | cut -d'_' -f1)" >> $GITHUB_ENV
-          echo "WAREHOUSE_SPECIFIC=$(echo ${{ matrix.warehouse }} | cut -s -d'_' -f2)" >> $GITHUB_ENV
+          WAREHOUSE_PLATFORM=$(echo ${{ matrix.warehouse }} | cut -d'_' -f1)
+          WAREHOUSE_SPECIFIC=$(echo ${{ matrix.warehouse }} | cut -s -d'_' -f2)
+          echo "WAREHOUSE_PLATFORM=${WAREHOUSE_PLATFORM}" >> $GITHUB_ENV
+          echo "WAREHOUSE_SPECIFIC=${WAREHOUSE_SPECIFIC}" >> $GITHUB_ENV
           echo "warehouse_platform=${WAREHOUSE_PLATFORM}" >> $GITHUB_OUTPUT
           echo "warehouse_specific=${WAREHOUSE_SPECIFIC}" >> $GITHUB_OUTPUT
       # Remove '*' and replace '.' with '_' in DBT_VERSION & set as SCHEMA_SUFFIX.
-      # SCHEMA_SUFFIX allows us to run multiple versions of dbt in parallel without overwriting the output tables. Freeze temporarily to avoid BigQuery issues. Due to post CI cleanup not finding the right schema.
+      # SCHEMA_SUFFIX allows us to run multiple versions of dbt in parallel without overwriting the output tables.
       - name: Set SCHEMA_SUFFIX env
-        run: echo "SCHEMA_SUFFIX=1" >> $GITHUB_ENV
+        run: echo "SCHEMA_SUFFIX=$(echo ${DBT_VERSION%.*} | tr . _)" >> $GITHUB_ENV
         env:
           DBT_VERSION: ${{ matrix.dbt_version }}
 
@@ -139,7 +150,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pip-${{ matrix.dbt_version }}-${{env.WAREHOUSE_PLATFORM}}
 
-      - name: Install dbt dependencies
+      - name: Install dbt v1 and warehouse adapter
+        if: matrix.dbt_version == '1.*'
         run: |
           pip install --upgrade pip wheel setuptools
           if [ "$WAREHOUSE_PLATFORM" = "spark" ]; then
@@ -150,6 +162,15 @@ jobs:
             ADAPTER="dbt-$WAREHOUSE_PLATFORM"
           fi
           pip install "dbt-core==${{ matrix.dbt_version }}" "$ADAPTER"
+
+      - name: Install dbt v2
+        if: matrix.dbt_version == '2.*'
+        run: |
+          python -m pip install "dbt==${{ matrix.dbt_version }}"
+
+      - name: Install project packages
+        run: |
+          dbt --version
           dbt deps
 
       - name: Build Spark images
@@ -178,18 +199,46 @@ jobs:
         if: matrix.warehouse == 'redshift'
         uses: ./.github/actions/setup-redshift
 
+      - name: Configure Databricks dbt v2 catalog
+        id: databricks_v2_catalog
+        if: ${{ matrix.dbt_version == '2.*' && matrix.warehouse == 'databricks' }}
+        env:
+          RAW_DATABRICKS_TEST_CATALOG: ${{ vars.DATABRICKS_TEST_CATALOG || secrets.DATABRICKS_TEST_CATALOG }}
+        run: |
+          CATALOG="$(printf '%s' "$RAW_DATABRICKS_TEST_CATALOG" | tr -d '"`' | xargs)"
+          CATALOG_LOWER="$(printf '%s' "$CATALOG" | tr '[:upper:]' '[:lower:]')"
+          if [ -n "$CATALOG" ] && [ "$CATALOG_LOWER" != "hive_metastore" ] && [ "$CATALOG_LOWER" != "spark_catalog" ] && [ "$CATALOG_LOWER" != "none" ]; then
+            echo "DATABRICKS_TEST_CATALOG=$CATALOG" >> "$GITHUB_ENV"
+            echo "DATABRICKS_V2_UC_ENABLED=true" >> "$GITHUB_ENV"
+          else
+            echo "::error::DATABRICKS_TEST_CATALOG must be set to a Unity Catalog name for Databricks dbt v2 CI."
+            exit 1
+          fi
+
       - name: "Pre-test: Drop CI schemas"
-        if: ${{ matrix.warehouse != 'bigquery' }}
+        id: pre_test_cleanup
+        if: ${{ matrix.warehouse != 'bigquery' && !(matrix.dbt_version == '2.*' && matrix.warehouse == 'databricks') }}
         run: |
           dbt run-operation post_ci_cleanup --target ${{ matrix.warehouse }}
-        
+
+      - name: "Pre-test: Drop Databricks UC CI schemas"
+        id: pre_test_databricks_uc
+        if: ${{ matrix.dbt_version == '2.*' && matrix.warehouse == 'databricks' && env.DATABRICKS_V2_UC_ENABLED == 'true' }}
+        run: |
+          dbt run-operation cleanup_databricks_uc_ci --target databricks || dbt run-operation cleanup_databricks_uc_ci --target databricks
+
       - name: Run Unit tests
         run: ./.scripts/unit_tests.sh -d ${{matrix.warehouse}} -b ${{ env.BRANCH }}
 
       - name: Run integration tests
         run: ./.scripts/integration_tests.sh -d ${{matrix.warehouse}}
-        
+
       - name: "Post-test: Drop CI schemas"
-        if: ${{ matrix.warehouse != 'bigquery' }}
+        if: ${{ !cancelled() && steps.pre_test_cleanup.outcome == 'success' && matrix.warehouse != 'bigquery' && !(matrix.dbt_version == '2.*' && matrix.warehouse == 'databricks') }}
         run: |
           dbt run-operation post_ci_cleanup --target ${{matrix.warehouse}}
+
+      - name: "Post-test: Drop Databricks UC CI schemas"
+        if: ${{ !cancelled() && steps.pre_test_databricks_uc.outcome == 'success' && matrix.dbt_version == '2.*' && matrix.warehouse == 'databricks' && env.DATABRICKS_V2_UC_ENABLED == 'true' }}
+        run: |
+          dbt run-operation cleanup_databricks_uc_ci --target databricks
