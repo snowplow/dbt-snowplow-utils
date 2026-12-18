@@ -140,3 +140,24 @@ macros:
       - name: agg_dict
         type: dict[string, any]
         description: The dictonary to parse, with keys `type`, `field`, and `alias`
+  - name: check_dbt_v2_support
+    description: Runtime `on-run-start` safety guard for dbt v2 (Fusion) that validates target warehouse support and Databricks Unity Catalog configuration (including profile catalog, resolved source catalog, manifest relation, and enabled package model catalogs). No-op on dbt Core 1.x.
+    arguments:
+      - name: package_name
+        type: string
+        description: Name of the calling dbt package used in error messages and graph model filtering (default `snowplow_utils`)
+      - name: manifest_relation
+        type: optional[relation]
+        description: Optional incremental manifest `ref(...)` whose resolved database/catalog is validated on Databricks (default `none`)
+      - name: supported_warehouses
+        type: list[string]
+        description: List of warehouse adapter types supported by the package on dbt v2 (default `['snowflake', 'bigquery', 'databricks']`)
+      - name: source_catalog
+        type: optional[string]
+        description: Resolved Databricks source catalog value passed by the calling package (for example `var('snowplow__databricks_catalog', 'hive_metastore')` or `var('snowplow__database', target.database)`)
+      - name: source_catalog_var
+        type: optional[string]
+        description: Variable name displayed in Databricks error messages (default `snowplow__databricks_catalog`)
+      - name: check_source_catalog
+        type: bool
+        description: Whether to validate `source_catalog` on Databricks targets (default `true`)
