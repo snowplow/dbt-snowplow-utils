@@ -272,9 +272,10 @@ jobs:
           python -m pip install "dbt==2.*"
           dbt --version
           python -m venv "$RUNNER_TEMP/dbt-v1"
-          "$RUNNER_TEMP/dbt-v1/bin/pip" install "dbt-core==1.10.6" "dbt-postgres<2"
+          "$RUNNER_TEMP/dbt-v1/bin/pip" install "dbt-core==1.10.6" "dbt-databricks<2"
           "$RUNNER_TEMP/dbt-v1/bin/dbt" --version
           echo "DBT_V1_BIN=$RUNNER_TEMP/dbt-v1/bin/dbt" >> "$GITHUB_ENV"
+          echo "DBT_V1_TARGET=databricks_hive_explicit" >> "$GITHUB_ENV"
 
       - name: Verify shared dbt v2 guard across Fusion 2.x and Core 1.10.6
         run: ./.scripts/test_dbt_v2_guard.sh

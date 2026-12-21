@@ -8,7 +8,7 @@ set -euo pipefail
 # warehouse credentials or mutating caller's target/ directory.
 DBT_BIN="${DBT_BIN:-dbt}"
 DBT_V1_BIN="${DBT_V1_BIN:-}"
-DBT_V1_TARGET="${DBT_V1_TARGET:-postgres_target}"
+DBT_V1_TARGET="${DBT_V1_TARGET:-databricks_hive_explicit}"
 SKIP_DEPS="${SKIP_DEPS:-false}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
