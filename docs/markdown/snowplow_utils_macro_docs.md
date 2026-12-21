@@ -381,3 +381,41 @@ from
 
 {% endraw %}
 {% enddocs %}
+{% docs macro_check_dbt_v2_support %}
+{% raw %}
+
+Runtime `on-run-start` safety guard for dbt v2 (Fusion). Validates that the active target warehouse is in `supported_warehouses`, and on Databricks verifies that the profile catalog, resolved source catalog, optional incremental `manifest_relation`, and all enabled non-ephemeral models in `package_name` resolve to Unity Catalog (rejecting legacy `hive_metastore`, `spark_catalog`, and unset/null catalogs). It is a no-op during parsing and on dbt Core 1.x.
+
+#### Important notes
+- This macro validates dbt configuration offline (denylisting legacy/unset catalogs) and does not issue warehouse queries to certify metastore backing.
+- Because `var(...)` lookups are scoped to the calling package, downstream packages must evaluate their source catalog variable in their own `on-run-start` hook and pass the resolved value via `source_catalog`.
+- The default `supported_warehouses` is `['snowflake', 'bigquery', 'databricks']`. Packages that support Redshift on dbt v2 must explicitly include `'redshift'`.
+- Internally dispatches via `check_snowplow_dbt_v2_support` so legacy root-project `default__check_dbt_v2_support` overrides cannot collide with the six-argument signature.
+
+#### Usage
+
+Standard downstream package (`on-run-start` in `dbt_project.yml`):
+```yaml
+on-run-start:
+  - "{{ snowplow_utils.check_dbt_v2_support(
+        package_name='snowplow_ecommerce',
+        manifest_relation=ref('snowplow_ecommerce_incremental_manifest'),
+        supported_warehouses=['snowflake', 'bigquery', 'databricks', 'redshift'],
+        source_catalog=var('snowplow__databricks_catalog', 'hive_metastore')
+      ) }}"
+```
+
+Package using `snowplow__database` instead of `snowplow__databricks_catalog` (e.g. `snowplow_agent_analytics`):
+```yaml
+on-run-start:
+  - "{{ snowplow_utils.check_dbt_v2_support(
+        package_name='snowplow_agent_analytics',
+        manifest_relation=ref('snowplow_agent_analytics', 'incremental_manifest'),
+        supported_warehouses=['snowflake', 'bigquery', 'databricks'],
+        source_catalog=var('snowplow__database', target.database),
+        source_catalog_var='snowplow__database'
+      ) }}"
+```
+
+{% endraw %}
+{% enddocs %}

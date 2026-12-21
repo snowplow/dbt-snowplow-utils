@@ -7,64 +7,63 @@ concurrency: dbt_integration_and_unit_tests
 
 permissions:
   contents: read
-  id-token: write   # This is required for requesting the JWT
-
-
-env:
-
-  # Set AWS Role
-  AWS_REGION : "eu-west-1"
-  AWS_ROLE_ARN: "arn:aws:iam::719197435995:role/DbtSparkTestingActions"
-
-  # Set profiles.yml directory
-  DBT_PROFILES_DIR: ./ci
-
-  # Redshift Connection
-  REDSHIFT_TEST_HOST: ${{ secrets.REDSHIFT_TEST_HOST }}
-  REDSHIFT_TEST_USER: ${{ secrets.REDSHIFT_TEST_USER }}
-  REDSHIFT_TEST_PASS: ${{ secrets.REDSHIFT_TEST_PASS }}
-  REDSHIFT_TEST_DBNAME: ${{ secrets.REDSHIFT_TEST_DBNAME }}
-  REDSHIFT_TEST_PORT: ${{ secrets.REDSHIFT_TEST_PORT }}
-
-  # BigQuery Connection
-  BIGQUERY_TEST_DATABASE: ${{ secrets.BIGQUERY_TEST_DATABASE }}
-  BIGQUERY_LOCATION: ${{ secrets.BIGQUERY_LOCATION }}
-  BIGQUERY_SERVICE_TYPE: ${{ secrets.BIGQUERY_SERVICE_TYPE }}
-  BIGQUERY_SERVICE_PROJECT_ID: ${{ secrets.BIGQUERY_SERVICE_PROJECT_ID }}
-  BIGQUERY_SERVICE_PRIVATE_KEY_ID: ${{ secrets.BIGQUERY_SERVICE_PRIVATE_KEY_ID }}
-  BIGQUERY_SERVICE_PRIVATE_KEY: ${{ secrets.BIGQUERY_SERVICE_PRIVATE_KEY }}
-  BIGQUERY_SERVICE_CLIENT_EMAIL: ${{ secrets.BIGQUERY_SERVICE_CLIENT_EMAIL }}
-  BIGQUERY_SERVICE_CLIENT_ID: ${{ secrets.BIGQUERY_SERVICE_CLIENT_ID }}
-  BIGQUERY_SERVICE_AUTH_URI: ${{ secrets.BIGQUERY_SERVICE_AUTH_URI }}
-  BIGQUERY_SERVICE_TOKEN_URI: ${{ secrets.BIGQUERY_SERVICE_TOKEN_URI }}
-  BIGQUERY_SERVICE_AUTH_PROVIDER_X509_CERT_URL: ${{ secrets.BIGQUERY_SERVICE_AUTH_PROVIDER_X509_CERT_URL }}
-  BIGQUERY_SERVICE_CLIENT_X509_CERT_URL: ${{ secrets.BIGQUERY_SERVICE_CLIENT_X509_CERT_URL }}
-
-  # Snowflake Connection
-  SNOWFLAKE_TEST_ACCOUNT: ${{ secrets.SNOWFLAKE_TEST_ACCOUNT }}
-  SNOWFLAKE_TEST_USER: ${{ secrets.SNOWFLAKE_TEST_USER }}
-  SNOWFLAKE_TEST_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_TEST_PRIVATE_KEY }}
-  SNOWFLAKE_TEST_ROLE: ${{ secrets.SNOWFLAKE_TEST_ROLE }}
-  SNOWFLAKE_TEST_DATABASE: ${{ secrets.SNOWFLAKE_TEST_DATABASE }}
-  SNOWFLAKE_TEST_WAREHOUSE: ${{ secrets.SNOWFLAKE_TEST_WAREHOUSE }}
-
-  # Postgres Connection
-  POSTGRES_TEST_USER: ${{ secrets.POSTGRES_TEST_USER }}
-  POSTGRES_TEST_PASS: ${{ secrets.POSTGRES_TEST_PASS }}
-  POSTGRES_TEST_DBNAME: ${{ secrets.POSTGRES_TEST_DBNAME }}
-  POSTGRES_TEST_HOST: ${{ secrets.POSTGRES_TEST_HOST }}
-  POSTGRES_TEST_PORT: ${{ secrets.POSTGRES_TEST_PORT }}
-
-  DATABRICKS_TEST_HOST: ${{ secrets.DATABRICKS_TEST_HOST }}
-  DATABRICKS_TEST_HTTP_PATH: ${{ secrets.DATABRICKS_TEST_HTTP_PATH }}
-  DATABRICKS_TEST_TOKEN: ${{ secrets.DATABRICKS_TEST_TOKEN }}
-  DATABRICKS_TEST_ENDPOINT: ${{ secrets.DATABRICKS_TEST_ENDPOINT }}
 
 jobs:
   pr_tests:
     name: pr_tests
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # Required for AWS OIDC (Redshift SSM tunnel & Spark Glue)
+    env:
+      # Set AWS Role
+      AWS_REGION : "eu-west-1"
+      AWS_ROLE_ARN: "arn:aws:iam::719197435995:role/DbtSparkTestingActions"
+
+      # Set profiles.yml directory
+      DBT_PROFILES_DIR: ./ci
+
+      # Redshift Connection
+      REDSHIFT_TEST_HOST: ${{ secrets.REDSHIFT_TEST_HOST }}
+      REDSHIFT_TEST_USER: ${{ secrets.REDSHIFT_TEST_USER }}
+      REDSHIFT_TEST_PASS: ${{ secrets.REDSHIFT_TEST_PASS }}
+      REDSHIFT_TEST_DBNAME: ${{ secrets.REDSHIFT_TEST_DBNAME }}
+      REDSHIFT_TEST_PORT: ${{ secrets.REDSHIFT_TEST_PORT }}
+
+      # BigQuery Connection
+      BIGQUERY_TEST_DATABASE: ${{ secrets.BIGQUERY_TEST_DATABASE }}
+      BIGQUERY_LOCATION: ${{ secrets.BIGQUERY_LOCATION }}
+      BIGQUERY_SERVICE_TYPE: ${{ secrets.BIGQUERY_SERVICE_TYPE }}
+      BIGQUERY_SERVICE_PROJECT_ID: ${{ secrets.BIGQUERY_SERVICE_PROJECT_ID }}
+      BIGQUERY_SERVICE_PRIVATE_KEY_ID: ${{ secrets.BIGQUERY_SERVICE_PRIVATE_KEY_ID }}
+      BIGQUERY_SERVICE_PRIVATE_KEY: ${{ secrets.BIGQUERY_SERVICE_PRIVATE_KEY }}
+      BIGQUERY_SERVICE_CLIENT_EMAIL: ${{ secrets.BIGQUERY_SERVICE_CLIENT_EMAIL }}
+      BIGQUERY_SERVICE_CLIENT_ID: ${{ secrets.BIGQUERY_SERVICE_CLIENT_ID }}
+      BIGQUERY_SERVICE_AUTH_URI: ${{ secrets.BIGQUERY_SERVICE_AUTH_URI }}
+      BIGQUERY_SERVICE_TOKEN_URI: ${{ secrets.BIGQUERY_SERVICE_TOKEN_URI }}
+      BIGQUERY_SERVICE_AUTH_PROVIDER_X509_CERT_URL: ${{ secrets.BIGQUERY_SERVICE_AUTH_PROVIDER_X509_CERT_URL }}
+      BIGQUERY_SERVICE_CLIENT_X509_CERT_URL: ${{ secrets.BIGQUERY_SERVICE_CLIENT_X509_CERT_URL }}
+
+      # Snowflake Connection
+      SNOWFLAKE_TEST_ACCOUNT: ${{ secrets.SNOWFLAKE_TEST_ACCOUNT }}
+      SNOWFLAKE_TEST_USER: ${{ secrets.SNOWFLAKE_TEST_USER }}
+      SNOWFLAKE_TEST_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_TEST_PRIVATE_KEY }}
+      SNOWFLAKE_TEST_ROLE: ${{ secrets.SNOWFLAKE_TEST_ROLE }}
+      SNOWFLAKE_TEST_DATABASE: ${{ secrets.SNOWFLAKE_TEST_DATABASE }}
+      SNOWFLAKE_TEST_WAREHOUSE: ${{ secrets.SNOWFLAKE_TEST_WAREHOUSE }}
+
+      # Postgres Connection
+      POSTGRES_TEST_USER: ${{ secrets.POSTGRES_TEST_USER }}
+      POSTGRES_TEST_PASS: ${{ secrets.POSTGRES_TEST_PASS }}
+      POSTGRES_TEST_DBNAME: ${{ secrets.POSTGRES_TEST_DBNAME }}
+      POSTGRES_TEST_HOST: ${{ secrets.POSTGRES_TEST_HOST }}
+      POSTGRES_TEST_PORT: ${{ secrets.POSTGRES_TEST_PORT }}
+
+      DATABRICKS_TEST_HOST: ${{ secrets.DATABRICKS_TEST_HOST }}
+      DATABRICKS_TEST_HTTP_PATH: ${{ secrets.DATABRICKS_TEST_HTTP_PATH }}
+      DATABRICKS_TEST_TOKEN: ${{ secrets.DATABRICKS_TEST_TOKEN }}
+      DATABRICKS_TEST_ENDPOINT: ${{ secrets.DATABRICKS_TEST_ENDPOINT }}
     defaults:
       run:
         # Run tests from pr_tests sub dir which is a dbt repository that references the latest snowplow-utils package
@@ -101,15 +100,20 @@ jobs:
 
     steps:
       - name: Check out
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Get branch name
         id: vars
         # This needs surfaced for below 'run unit tests' step which may run on specific branch only
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
-          if [ "${{ github.base_ref }}" = "main" ]; then
-            echo "BRANCH='release'" >> $GITHUB_ENV
+          if [ "$BASE_REF" = "main" ]; then
+            echo "BRANCH=release" >> "$GITHUB_ENV"
           else
-            echo "BRANCH='${{ github.head_ref }}'" >> $GITHUB_ENV
+            printf 'BRANCH=%s\n' "$HEAD_REF" >> "$GITHUB_ENV"
           fi
       - name: Configure Docker credentials
         if: matrix.warehouse == 'spark_iceberg'
@@ -157,7 +161,7 @@ jobs:
           if [ "$WAREHOUSE_PLATFORM" = "spark" ]; then
             ADAPTER="dbt-spark[PyHive]"
           elif [ "$WAREHOUSE_PLATFORM" = "redshift" ]; then
-            ADAPTER="dbt-redshift>=1.10.0"
+            ADAPTER="dbt-redshift>=1.10.0,<2"
           else
             ADAPTER="dbt-$WAREHOUSE_PLATFORM"
           fi
@@ -219,50 +223,58 @@ jobs:
         id: pre_test_cleanup
         if: ${{ matrix.warehouse != 'bigquery' && !(matrix.dbt_version == '2.*' && matrix.warehouse == 'databricks') }}
         run: |
-          dbt run-operation post_ci_cleanup --target ${{ matrix.warehouse }}
+          dbt run-operation post_ci_cleanup --target "${DEFAULT_TARGET}"
 
       - name: "Pre-test: Drop Databricks UC CI schemas"
         id: pre_test_databricks_uc
         if: ${{ matrix.dbt_version == '2.*' && matrix.warehouse == 'databricks' && env.DATABRICKS_V2_UC_ENABLED == 'true' }}
         run: |
-          dbt run-operation cleanup_databricks_uc_ci --target databricks || dbt run-operation cleanup_databricks_uc_ci --target databricks
+          dbt run-operation cleanup_databricks_uc_ci --target databricks || (sleep 10 && dbt run-operation cleanup_databricks_uc_ci --target databricks)
 
       - name: Run Unit tests
-        run: ./.scripts/unit_tests.sh -d ${{matrix.warehouse}} -b ${{ env.BRANCH }}
+        run: ./.scripts/unit_tests.sh -d "$DEFAULT_TARGET" -b "$BRANCH"
 
       - name: Run integration tests
-        run: ./.scripts/integration_tests.sh -d ${{matrix.warehouse}}
+        run: ./.scripts/integration_tests.sh -d "$DEFAULT_TARGET"
 
       - name: "Post-test: Drop CI schemas"
         if: ${{ !cancelled() && steps.pre_test_cleanup.outcome == 'success' && matrix.warehouse != 'bigquery' && !(matrix.dbt_version == '2.*' && matrix.warehouse == 'databricks') }}
         run: |
-          dbt run-operation post_ci_cleanup --target ${{matrix.warehouse}}
+          dbt run-operation post_ci_cleanup --target "${DEFAULT_TARGET}"
 
       - name: "Post-test: Drop Databricks UC CI schemas"
         if: ${{ !cancelled() && steps.pre_test_databricks_uc.outcome == 'success' && matrix.dbt_version == '2.*' && matrix.warehouse == 'databricks' && env.DATABRICKS_V2_UC_ENABLED == 'true' }}
         run: |
-          dbt run-operation cleanup_databricks_uc_ci --target databricks
+          dbt run-operation cleanup_databricks_uc_ci --target databricks || (sleep 10 && dbt run-operation cleanup_databricks_uc_ci --target databricks)
 
   dbt_v2_guard_tests:
     name: dbt_v2_guard_tests
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: ./integration_tests
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Python setup
         uses: actions/setup-python@v4
         with:
           python-version: "3.10.x"
 
-      - name: Install dbt v2
+      - name: Install dbt v2 and dbt Core 1.10.6
         run: |
           python -m pip install "dbt==2.*"
           dbt --version
+          python -m venv "$RUNNER_TEMP/dbt-v1"
+          "$RUNNER_TEMP/dbt-v1/bin/pip" install "dbt-core==1.10.6" "dbt-postgres<2"
+          "$RUNNER_TEMP/dbt-v1/bin/dbt" --version
+          echo "DBT_V1_BIN=$RUNNER_TEMP/dbt-v1/bin/dbt" >> "$GITHUB_ENV"
 
-      - name: Verify shared dbt v2 warehouse and Databricks catalog guard
+      - name: Verify shared dbt v2 guard across Fusion 2.x and Core 1.10.6
         run: ./.scripts/test_dbt_v2_guard.sh

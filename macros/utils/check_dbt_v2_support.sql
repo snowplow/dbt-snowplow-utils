@@ -13,7 +13,9 @@ You may obtain a copy of the Snowplow Personal and Academic License Version 1.0 
     source_catalog_var='snowplow__databricks_catalog',
     check_source_catalog=true
 ) %}
-  {{ return(adapter.dispatch('check_dbt_v2_support', 'snowplow_utils')(
+  {# Use a distinct internal dispatch name so downstream packages that previously defined
+     `default__check_dbt_v2_support` with a different signature cannot collide with this macro. #}
+  {{ return(adapter.dispatch('check_snowplow_dbt_v2_support', 'snowplow_utils')(
       package_name,
       manifest_relation,
       supported_warehouses,
@@ -23,7 +25,14 @@ You may obtain a copy of the Snowplow Personal and Academic License Version 1.0 
   )) }}
 {% endmacro %}
 
-{% macro default__check_dbt_v2_support(
+{% macro _clean_dbt_v2_catalog_name(raw_value) %}
+  {% if raw_value is not defined or raw_value is none %}
+    {{ return('') }}
+  {% endif %}
+  {{ return(raw_value | string | trim | replace('`', '') | replace('"', '') | replace("'", '') | trim | lower) }}
+{% endmacro %}
+
+{% macro default__check_snowplow_dbt_v2_support(
     package_name='snowplow_utils',
     manifest_relation=none,
     supported_warehouses=['snowflake', 'bigquery', 'databricks'],
@@ -32,10 +41,36 @@ You may obtain a copy of the Snowplow Personal and Academic License Version 1.0 
     check_source_catalog=true
 ) %}
 
-  {% set dbt_major_version = dbt_version.split('.')[0] | int %}
+  {# Skip during parsing so ref(...) arguments stay visible to dbt's dependency resolver
+     without evaluating placeholder relations or emitting parse-time warnings. #}
+  {% if not execute %}
+    {{ return('') }}
+  {% endif %}
+
+  {% set raw_major = (dbt_version | string).split('.')[0] | trim %}
+  {% set non_digits = raw_major | replace('0', '') | replace('1', '') | replace('2', '') | replace('3', '') | replace('4', '') | replace('5', '') | replace('6', '') | replace('7', '') | replace('8', '') | replace('9', '') %}
+  {% if raw_major == '' or non_digits != '' %}
+    {{ exceptions.raise_compiler_error(
+      "Snowplow Error: Unable to parse dbt major version from dbt_version='" ~ dbt_version ~ "'."
+    ) }}
+  {% endif %}
+
+  {% set dbt_major_version = raw_major | int %}
 
   {% if dbt_major_version < 2 %}
     {{ return('') }}
+  {% endif %}
+
+  {% if supported_warehouses is string or supported_warehouses is mapping or supported_warehouses is not iterable %}
+    {{ exceptions.raise_compiler_error(
+      "Snowplow Error: `supported_warehouses` passed to snowplow_utils.check_dbt_v2_support must be a list of warehouse adapter names."
+    ) }}
+  {% endif %}
+
+  {% if check_source_catalog is not boolean %}
+    {{ exceptions.raise_compiler_error(
+      "Snowplow Error: `check_source_catalog` passed to snowplow_utils.check_dbt_v2_support must be a boolean (true or false)."
+    ) }}
   {% endif %}
 
   {% set normalized_warehouses = [] %}
@@ -81,20 +116,23 @@ You may obtain a copy of the Snowplow Personal and Academic License Version 1.0 
   {% endif %}
 
   {% if target_type == 'databricks' %}
-    {% if target.catalog is defined and target.catalog is not none and (target.catalog | string | trim) != '' %}
-      {% set raw_target_catalog = target.catalog %}
-    {% elif target.database is defined and target.database is not none %}
-      {% set raw_target_catalog = target.database %}
-    {% else %}
-      {% set raw_target_catalog = '' %}
+    {% set cleaned_target_catalog = snowplow_utils._clean_dbt_v2_catalog_name(target.catalog if target.catalog is defined else none) %}
+    {% set cleaned_target_database = snowplow_utils._clean_dbt_v2_catalog_name(target.database if target.database is defined else none) %}
+    {% set unsupported_catalogs = ['', 'none', 'null', 'hive_metastore', 'spark_catalog'] %}
+
+    {% if cleaned_target_catalog != '' and cleaned_target_database != '' and cleaned_target_catalog != cleaned_target_database %}
+      {{ exceptions.raise_compiler_error(
+        "Snowplow Error: Contradictory Databricks target catalog ('" ~ cleaned_target_catalog
+        ~ "') and target database ('" ~ cleaned_target_database
+        ~ "') detected in " ~ package_name ~ ". Configure a single Unity Catalog name in your Databricks profile."
+      ) }}
     {% endif %}
 
-    {% set target_catalog = raw_target_catalog | string | trim | replace('`', '') | replace('"', '') | trim | lower %}
-    {% set unsupported_catalogs = ['', 'none', 'hive_metastore', 'spark_catalog'] %}
+    {% set target_catalog = cleaned_target_catalog if cleaned_target_catalog != '' else cleaned_target_database %}
     {% set source_var_name = (source_catalog_var if source_catalog_var is defined and source_catalog_var is not none else '') | string | trim %}
 
     {% if check_source_catalog %}
-      {% set cleaned_source_catalog = (source_catalog if source_catalog is defined and source_catalog is not none else '') | string | trim | replace('`', '') | replace('"', '') | trim | lower %}
+      {% set cleaned_source_catalog = snowplow_utils._clean_dbt_v2_catalog_name(source_catalog if source_catalog is defined else none) %}
       {% set display_source_var = source_var_name if source_var_name != '' else 'snowplow__databricks_catalog' %}
 
       {% if target_catalog in unsupported_catalogs or cleaned_source_catalog in unsupported_catalogs %}
@@ -117,25 +155,23 @@ You may obtain a copy of the Snowplow Personal and Academic License Version 1.0 
       ) }}
     {% endif %}
 
-    {# Validate the resolved destination catalog of the incremental manifest and all enabled models
-       belonging to package_name, catching model-level +database overrides or custom generate_database_name
-       macros routing relations to legacy catalogs. #}
+    {# Validate the resolved destination catalog of the incremental manifest and all enabled non-ephemeral
+       models belonging to package_name, catching model-level +database overrides or custom
+       generate_database_name macros routing relations to legacy catalogs. #}
     {% set invalid_model_catalogs = [] %}
 
     {% if manifest_relation is not none %}
-      {% set raw_manifest_catalog = manifest_relation.database if manifest_relation.database is defined and manifest_relation.database is not none else '' %}
-      {% set manifest_catalog = raw_manifest_catalog | string | trim | replace('`', '') | replace('"', '') | trim | lower %}
+      {% set manifest_catalog = snowplow_utils._clean_dbt_v2_catalog_name(manifest_relation.database if manifest_relation.database is defined else none) %}
       {% if manifest_catalog in unsupported_catalogs %}
         {% set manifest_label = manifest_relation.identifier if manifest_relation.identifier is defined and manifest_relation.identifier is not none and (manifest_relation.identifier | string | trim) != '' else 'incremental_manifest' %}
         {% do invalid_model_catalogs.append(manifest_label ~ ' (' ~ (manifest_catalog if manifest_catalog else 'unset') ~ ')') %}
       {% endif %}
     {% endif %}
 
-    {% if execute and graph is defined and graph.nodes is defined %}
+    {% if graph is defined and graph.nodes is defined %}
       {% for node in graph.nodes.values() | selectattr("resource_type", "equalto", "model") %}
-        {% if node.package_name == package_name and node.config.enabled %}
-          {% set raw_node_catalog = node.database if node.database is defined and node.database is not none else '' %}
-          {% set node_catalog = raw_node_catalog | string | trim | replace('`', '') | replace('"', '') | trim | lower %}
+        {% if node.package_name == package_name and node.config.enabled and node.config.materialized != 'ephemeral' %}
+          {% set node_catalog = snowplow_utils._clean_dbt_v2_catalog_name(node.database if node.database is defined else none) %}
           {% if node_catalog in unsupported_catalogs %}
             {% set entry = node.name ~ ' (' ~ (node_catalog if node_catalog else 'unset') ~ ')' %}
             {% if entry not in invalid_model_catalogs %}
@@ -157,5 +193,7 @@ You may obtain a copy of the Snowplow Personal and Academic License Version 1.0 
       ) }}
     {% endif %}
   {% endif %}
+
+  {{ return('') }}
 
 {% endmacro %}
