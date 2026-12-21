@@ -29,6 +29,7 @@ Includes:
     - [set\_query\_tag (source)](#set_query_tag-source)
     - [get\_sde\_or\_context (source)](#get_sde_or_context-source)
     - [get\_field (source)](#get_field-source)
+    - [check\_dbt\_v2\_support (source)](#check_dbt_v2_support-source)
     - [Array functions](#array-functions)
       - [get\_array\_to\_string (source)](#get_array_to_string-source)
       - [get\_split\_to\_array (source)](#get_split_to_array-source)
@@ -426,6 +427,31 @@ from
     my_events_table a
 
 ``````
+
+### check_dbt_v2_support ([source](macros/utils/check_dbt_v2_support.sql))
+
+Runtime `on-run-start` safety guard for dbt v2 (Fusion). Validates that the active warehouse adapter is in `supported_warehouses`, and on Databricks verifies that the profile catalog, resolved source catalog, optional incremental `manifest_relation`, and all enabled non-ephemeral models in `package_name` resolve to Unity Catalog (rejecting `hive_metastore`, `spark_catalog`, and unset/null catalogs). No-op during parsing and on dbt Core 1.x.
+
+**Arguments:**
+
+- `package_name`: Name of the calling dbt package used in error messages and graph model filtering (default `'snowplow_utils'`).
+- `manifest_relation`: Optional incremental manifest `ref(...)` whose resolved database/catalog is validated on Databricks (default `none`).
+- `supported_warehouses`: List of warehouse adapter types supported by the package on dbt v2 (default `['snowflake', 'bigquery', 'databricks']`). Packages supporting Redshift on dbt v2 should explicitly include `'redshift'`.
+- `source_catalog`: Resolved Databricks source catalog value evaluated by the calling package (for example `var('snowplow__databricks_catalog', 'hive_metastore')` or `var('snowplow__database', target.database)`). Required when `check_source_catalog=true`.
+- `source_catalog_var`: Variable name displayed in Databricks error messages (default `'snowplow__databricks_catalog'`).
+- `check_source_catalog`: Boolean controlling whether `source_catalog` is validated on Databricks targets (default `true`).
+
+**Usage:**
+
+```yaml
+on-run-start:
+  - "{{ snowplow_utils.check_dbt_v2_support(
+        package_name='snowplow_ecommerce',
+        manifest_relation=ref('snowplow_ecommerce_incremental_manifest'),
+        supported_warehouses=['snowflake', 'bigquery', 'databricks', 'redshift'],
+        source_catalog=var('snowplow__databricks_catalog', 'hive_metastore')
+      ) }}"
+```
 
 ### Array functions
 

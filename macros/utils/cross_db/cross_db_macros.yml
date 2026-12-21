@@ -17,16 +17,16 @@ macros:
         type: string
         description: (Optional) Column to order your values by before aggregating. Default base_column
       - name: sort_numeric
-        type: boolean
+        type: bool
         description: (Optional) Is the column you are ordering by a numeric value (regardless of stored type). Default false
       - name: order_by_column_prefix
         type: string
         description: (Optional) Table alias for the order_by_column. Default column_prefix
       - name: is_distinct
-        type: boolean
+        type: bool
         description: (Optional) Do you want to apply distinct to your values. Will be applied after ordering. Default false
       - name: order_desc
-        type: boolean
+        type: bool
         description: (Optional) Do you wish to apply the ordering descending. Default false
 
   - name: get_split_to_array

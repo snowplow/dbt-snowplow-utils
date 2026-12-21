@@ -55,6 +55,7 @@ integration_tests:
       threads: 4
     databricks:
       type: databricks
+      catalog: "{{ env_var('DATABRICKS_TEST_CATALOG', '') | trim or 'hive_metastore' }}"
       schema: "gh_sp_utils_dbt_{{ env_var('SCHEMA_SUFFIX') }}"
       host: "{{ env_var('DATABRICKS_TEST_HOST') }}"
       http_path: "{{ env_var('DATABRICKS_TEST_HTTP_PATH') }}"

@@ -255,7 +255,7 @@ You may obtain a copy of the Snowplow Personal and Academic License Version 1.0 
                 {%- if ent_or_sde['alias'] and name not in unique_session_identifiers.keys() -%}
                     {%- set alias = ent_or_sde['alias'] -%}
                 {%- elif name in unique_session_identifiers.keys() and unique_session_identifiers.get(name, {}).get('alias') -%}
-                    {%- set alias = unique_session_identifiers[name] -%}
+                    {%- set alias = unique_session_identifiers[name]['alias'] -%}
                 {%- endif %}
                 left join {{name}} {% if alias -%} as {{ alias }} {%- endif %} on e.event_id = {% if alias -%} {{ alias }} {%- else -%}{{name}}{%- endif %}.{{prefix}}__id
                 and e.collector_tstamp = {% if alias -%} {{ alias }} {%- else -%}{{name}}{%- endif %}.{{prefix}}__tstamp
