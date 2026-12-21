@@ -1,3 +1,22 @@
+snowplow-utils 1.3.0 (2026-12-21)
+---------------------------------------
+## Summary
+This release adds a shared `snowplow_utils.check_dbt_v2_support` runtime `on-run-start` safety guard for downstream Snowplow packages, expands `snowplow-utils` CI to validate dbt v2 (Fusion) across Snowflake, BigQuery, Databricks Unity Catalog, and Amazon Redshift, and fixes several macro and schema validation issues.
+
+## Features
+- Add the shared `snowplow_utils.check_dbt_v2_support` macro so downstream Snowplow dbt packages can enforce supported dbt v2 (Fusion) warehouses and Databricks Unity Catalog configuration (profile catalog, resolved source catalog, optional incremental `manifest_relation`, and enabled non-ephemeral package models) in a single `on-run-start` hook. No-op during parsing and on dbt Core 1.x (#243).
+
+## Fixes
+- Fix `base_create_snowplow_events_this_run` assigning the full session identifier dictionary instead of `['alias']` when a custom session identifier with an explicit alias matches an entry in `entities_or_sdes` (#243).
+- Update six legacy macro argument schema types from `boolean` to `bool` in `macros/utils/schema.yml` and `macros/utils/cross_db/cross_db_macros.yml` to eliminate dbt Core 1.x argument-type warnings (#243).
+
+## Under the hood
+- Add dbt v2 (Fusion) integration test CI jobs across Snowflake, BigQuery, Databricks Unity Catalog, and Amazon Redshift, plus an offline `dbt_v2_guard_tests` job validating `check_dbt_v2_support` on both Fusion 2.x and dbt Core 1.10.6 (#243).
+- Consolidate duplicate integration test seed names for Fusion (`dbt1005`), add allowlisted Databricks Unity Catalog CI cleanup, fix a truncated Redshift seed column name, remove a duplicate `snowplow_incremental_post_hook`, and harden CI job permissions and branch-name shell handling (#243).
+
+## Upgrading
+Update `snowplow-utils` to `1.3.0` in your `packages.yml` and run `dbt deps`. No full refresh or model changes are required. Legacy Databricks Hive Metastore (`hive_metastore` / `spark_catalog`), PostgreSQL, and Spark deployments should remain on dbt Core 1.x.
+
 snowplow-utils 1.2.0 (2026-12-16)
 ---------------------------------------
 ## Summary
